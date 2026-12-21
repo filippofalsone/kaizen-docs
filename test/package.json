@@ -1,0 +1,6 @@
+{
+  "name": "kaizen-docs-prove",
+  "private": true,
+  "description": "Strumenti per le prove di Kaizen Docs (database in memoria)",
+  "dependencies": { "@electric-sql/pglite": "0.6.1" }
+}

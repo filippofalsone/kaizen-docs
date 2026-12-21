@@ -1,0 +1,8 @@
+KAIZEN DOCS – SCRIPT DEL DATABASE
+
+01_installazione.sql   struttura della versione 1.2.0 (tabelle man_*, funzioni, regole, permessi),
+                       ricavata il 21/12/2026 dal database in uso. Solo per un progetto nuovo:
+                       imposta il codice di accesso provvisorio "cambiami", da cambiare subito.
+                       tolti permessi non usati. Solo aggiunte: la 1.2.0 continua a funzionare.
+
+Per il database in uso: solo gli script nuovi.

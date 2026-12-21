@@ -1,0 +1,35 @@
+{
+  "versione": "1.2.0",
+  "data": "16 dicembre 2026",
+  "storico": [
+    {
+      "versione": "1.2.0",
+      "data": "16 dicembre 2026",
+      "novita": [
+        "Più manuali nella stessa piattaforma: Manuale Operativo Unico, Manuale operativo di reparto, Manuale di inserimento e formazione.",
+        "Ricerca su tutti i manuali e presa visione separata per ciascun manuale.",
+        "Nuovo nome: Kaizen Docs. Nuovo indirizzo www.xagile.eu/thegustibus/docs/.",
+        "Gestione: colonna Prese visione con il dettaglio per manuale (corretta la data 01/01/1970).",
+        "Ruoli di cucina: C1, C2, C3, PROD, Pizzeria, Lavaggio.",
+        "Numero di versione visibile e avviso automatico quando esce una nuova versione."
+      ]
+    },
+    {
+      "versione": "1.1.0",
+      "data": "15 dicembre 2026",
+      "novita": [
+        "Schede e materiali in PDF: visualizzazione nel sito e stampa, senza download.",
+        "Sezioni e allegati riservati agli amministratori (chiave delle risposte).",
+        "Codice di accesso modificabile da Gestione."
+      ]
+    },
+    {
+      "versione": "1.0.0",
+      "data": "15 dicembre 2026",
+      "novita": [
+        "Prima versione: manuale online con indice cliccabile, ricerca, filigrana personale e protezione dalla copia.",
+        "Accesso con numero di cellulare e codice, gestione dei collaboratori e presa visione delle revisioni."
+      ]
+    }
+  ]
+}
