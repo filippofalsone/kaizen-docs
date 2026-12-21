@@ -98,6 +98,9 @@
       },
       async logout() { try { if (tok) await rpc('man_esci'); } catch (e) {} setTok(null); },
       async me() { var d = await rpc('man_profilo'); return d && d.length ? d[0] : null; },
+      // v1.3.0: tutto quello che serve all'apertura in una sola richiesta, e le sezioni di tutti i manuali in un'altra
+      async avvio() { return await rpc('man_avvio'); },
+      async sezioniAttive() { return await rpc('man_sezioni_attive'); },
       async revisions() { return await rpc('man_revisioni_elenco'); },
       async manuali() { return await rpc('man_manuali_elenco'); },
       async revisioniTutte() { return await rpc('man_revisioni_tutte'); },

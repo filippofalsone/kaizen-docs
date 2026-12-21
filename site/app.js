@@ -26,7 +26,7 @@
     });
   }
   function brand() {
-    return '<div class="brand"><span class="brand-name">' + esc(C.PRODOTTO || 'Kaizen Docs') + '</span><span class="brand-sub">' + esc(C.NOME_AZIENDA) + '</span></div>';
+    return '<div class="brand"><span class="brand-name">' + esc(C.PRODOTTO || 'Kaizen Docs') + '</span><span class="brand-sub">' + esc(C.NOME_AZIENDA) + (C.AMBIENTE === 'prova' ? ' · ambiente di prova' : '') + '</span></div>';
   }
 
   /* ---------------- Protezione contenuti ---------------- */
@@ -80,7 +80,7 @@
       var p = API.normPhone(ph.value), code = document.getElementById('code').value.trim();
       if (p.length < 11) return renderLoginCodice('Numero non valido.');
       var b = document.getElementById('go'); b.disabled = true; b.textContent = 'Accesso in corso…';
-      try { await API.login(p, code); boot(); }
+      try { await API.login(p, code); cancellaCache(); schermataAttesa(); boot(); }
       catch (x) { renderLoginCodice(x.message || 'Accesso non riuscito.'); }
     };
   }
@@ -125,34 +125,122 @@
   function man(id) { return (S.manuali || []).find(function (m) { return m.id === id; }); }
   function pubblicati() { return (S.manuali || []).filter(function (m) { return m.rev; }); }
 
+  /* ---------------- Avvio veloce (v1.3.0) ----------------
+     Prima: 10 richieste al database una dopo l'altra, pagina vuota nell'attesa.
+     Ora: 2 richieste in parallelo (man_avvio + man_sezioni_attive) e, dalla seconda
+     apertura, i manuali compaiono subito dalla copia salvata sul dispositivo;
+     intanto si controlla in silenzio se è uscito qualcosa di nuovo. */
+  var CACHE_KEY = 'kdocs-cache';
+  function leggiCache() {
+    try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.v === 1 && c.dati && c.dati.me ? c.dati : null; } catch (e) { return null; }
+  }
+  function scriviCache(d) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, salvato: new Date().toISOString(), dati: d })); } catch (e) {}
+  }
+  function cancellaCache() { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} }
+  window.KD_CANCELLA_CACHE = cancellaCache;
+
+  // testo per la ricerca ricavato dall'HTML della sezione (stesso metodo di split.js)
+  function testoDa(html) {
+    var d = document.createElement('div'); d.innerHTML = html || '';
+    Array.prototype.forEach.call(d.querySelectorAll('p,li,td,th,h3,h4,br'), function (el) { el.appendChild(document.createTextNode(' ')); });
+    return (d.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  // scarica tutto quello che serve all'apertura, nel formato unico usato da applica()
+  async function caricaTutto() {
+    if (API.avvio) {
+      try {
+        var res = await Promise.all([API.avvio(), API.sezioniAttive()]);
+        var a = res[0];
+        if (!a || !a.me) return { me: null };
+        a.sezioni = res[1];
+        return a;
+      } catch (e) {
+        if (!/man_avvio|man_sezioni_attive|PGRST202|Could not find the function/i.test(e.message || '')) throw e;
+        // database non ancora aggiornato: modo precedente, ma con le richieste in parallelo
+      }
+    }
+    var me = await API.me();
+    if (!me) return { me: null };
+    var r2 = await Promise.all([API.manuali(), API.revisioniTutte(), API.allegati ? API.allegati().catch(function () { return []; }) : []]);
+    var revs = r2[1].filter(function (r) { return r.attiva; });
+    var r3 = await Promise.all(revs.map(function (r) {
+      return Promise.all([API.sections(r.id), API.myAck(r.id)]);
+    }));
+    var sez = [], letture = {};
+    revs.forEach(function (r, i) {
+      r3[i][0].forEach(function (x) { sez.push({ revisione_id: r.id, sez_id: x.id, parte_id: x.part, numero: x.num, titolo: x.title, intro: x.intro, sub: x.sub, html: x.html, riservata: x.riservata, testo: x.text }); });
+      if (r3[i][1]) letture[r.id] = r3[i][1];
+    });
+    return { me: me, manuali: r2[0], revisioni: revs, letture: letture, allegati: r2[2], sezioni: sez };
+  }
+
+  // impronta di ciò che si vede: se cambia, la pagina va ridisegnata
+  function impronta(d) {
+    return JSON.stringify([d.me && d.me.admin, (d.manuali || []).map(function (m) { return [m.id, m.titolo, m.sottotitolo]; }),
+      (d.revisioni || []).map(function (r) { return [r.id, r.codice]; }), d.letture || {},
+      (d.allegati || []).map(function (x) { return [x.id, x.titolo, x.sez_id, x.stampabile]; }), (d.sezioni || []).length]);
+  }
+
+  function applica(d) {
+    S.me = d.me;
+    S.manuali = (d.manuali || []).slice();
+    S.sections = []; S.parts = []; S.byId = {};
+    var perRev = {};
+    (d.sezioni || []).forEach(function (x) { (perRev[x.revisione_id] = perRev[x.revisione_id] || []).push(x); });
+    S.manuali.forEach(function (m) {
+      var pre = m.id === 1 ? '' : 'm' + m.id + '-';
+      m.rev = (d.revisioni || []).find(function (r) { return r.manuale_id === m.id && r.attiva; }) || null;
+      m.parts = []; m.sections = []; m.acked = true;
+      if (!m.rev) return;
+      m.parts = (m.rev.parti || []).map(function (p) { return Object.assign({}, p, { id: pre + p.id, m: m.id }); });
+      m.sections = (perRev[m.rev.id] || []).map(function (r, i) {
+        return { id: pre + r.sez_id, part: pre + r.parte_id, num: r.numero, title: r.titolo, intro: r.intro, sub: r.sub || [], html: r.html,
+                 text: r.testo != null ? r.testo : testoDa(r.html), riservata: !!r.riservata, m: m.id, i: i };
+      });
+      m.acked = (d.letture || {})[m.rev.id] || null;
+      S.parts = S.parts.concat(m.parts); S.sections = S.sections.concat(m.sections);
+    });
+    S.sections.forEach(function (x) { S.byId[x.id] = x; });
+    if (!S.curM || !man(S.curM)) S.curM = (pubblicati()[0] || S.manuali[0] || {}).id;
+    S.att = d.allegati || [];
+  }
+  function mostra() { watermark(S.me); shell(); route(); }
+
+  function schermataAttesa() {
+    if ($app.querySelector('.boot')) return;
+    $app.className = 'boot-wrap';
+    $app.innerHTML = '<div class="boot">' + brand() + '<div class="boot-spin" aria-hidden="true"></div><p>Apro i manuali…</p></div>';
+  }
+
   async function boot() {
     try {
       var s = await API.session();
-      if (!s) return renderLogin('phone');
-      S.me = await API.me();
-      if (!S.me) { await API.logout(); return renderLogin('phone', null, 'Il tuo accesso non è più attivo. Chiedi al tuo responsabile.'); }
-      S.manuali = await API.manuali();
-      var revs = await API.revisioniTutte();
-      S.sections = []; S.parts = []; S.byId = {};
-      for (var k = 0; k < S.manuali.length; k++) {
-        var m = S.manuali[k], pre = m.id === 1 ? '' : 'm' + m.id + '-';
-        m.rev = revs.find(function (r) { return r.manuale_id === m.id && r.attiva; }) || null;
-        m.parts = []; m.sections = []; m.acked = true;
-        if (!m.rev) continue;
-        m.parts = (m.rev.parti || []).map(function (p) { return Object.assign({}, p, { id: pre + p.id, m: m.id }); });
-        m.sections = (await API.sections(m.rev.id)).map(function (x, i) { x.id = pre + x.id; x.part = pre + x.part; x.m = m.id; x.i = i; return x; });
-        m.acked = await API.myAck(m.rev.id);
-        S.parts = S.parts.concat(m.parts); S.sections = S.sections.concat(m.sections);
+      if (!s) { cancellaCache(); return renderLogin('phone'); }
+      var cache = leggiCache();
+      if (cache) { applica(cache); mostra(); } else schermataAttesa();
+      var fresh;
+      try { fresh = await caricaTutto(); }
+      catch (e) {
+        if (cache) { toast('Connessione assente o lenta: stai vedendo la copia salvata dei manuali.'); return; }
+        throw e;
       }
-      S.sections.forEach(function (x) { S.byId[x.id] = x; });
-      if (!S.curM || !man(S.curM)) S.curM = (pubblicati()[0] || S.manuali[0] || {}).id;
-      try { S.att = API.allegati ? await API.allegati() : []; } catch (e) { S.att = []; }
-      watermark(S.me);
-      shell();
-      route();
+      if (!fresh.me) {
+        cancellaCache(); await API.logout();
+        return renderLogin('phone', null, 'Il tuo accesso non è più attivo. Chiedi al tuo responsabile.');
+      }
+      // la copia salvata non tiene il testo per la ricerca: si ricava dall'HTML
+      var daSalvare = Object.assign({}, fresh, { sezioni: (fresh.sezioni || []).map(function (x) { var y = Object.assign({}, x); delete y.testo; return y; }) });
+      scriviCache(daSalvare);
+      if (!cache) { applica(fresh); mostra(); return; }
+      if (impronta(cache) !== impronta(fresh)) { applica(fresh); mostra(); toast('Manuali aggiornati'); }
+      else { S.me = fresh.me; S.att = fresh.allegati || []; }
     } catch (x) {
       console.error(x);
-      $app.innerHTML = '<div class="login card">' + brand() + '<p class="err">Errore di collegamento. Riprova tra poco.</p></div>';
+      $app.className = 'login-wrap';
+      $app.innerHTML = '<div class="login card">' + brand() + '<p class="err">Errore di collegamento. Controlla la connessione e riprova.</p><button class="btn primary wide" id="riprova">Riprova</button></div>';
+      document.getElementById('riprova').onclick = function () { schermataAttesa(); boot(); };
     }
   }
 
@@ -186,7 +274,7 @@
     document.getElementById('scrim').onclick = function () { document.body.classList.remove('nav-open'); };
     document.getElementById('userBtn').onclick = function (e) { e.stopPropagation(); document.getElementById('userMenu').classList.toggle('open'); };
     document.addEventListener('click', function () { var m = document.getElementById('userMenu'); if (m) m.classList.remove('open'); });
-    document.getElementById('logout').onclick = async function () { await API.logout(); location.hash = ''; renderLogin('phone'); };
+    document.getElementById('logout').onclick = async function () { cancellaCache(); await API.logout(); location.hash = ''; renderLogin('phone'); };
   }
 
   function renderAckBar() {
@@ -212,7 +300,7 @@
     m.querySelector('#mClose').onclick = function () { m.remove(); };
     m.querySelector('#mOk').onclick = async function () {
       try {
-        await API.ack(r.id); mm.acked = new Date().toISOString(); m.remove(); renderAckBar(); toast('Presa visione registrata. Grazie!');
+        await API.ack(r.id); mm.acked = new Date().toISOString(); var cc = leggiCache(); if (cc) { cc.letture = cc.letture || {}; cc.letture[r.id] = mm.acked; scriviCache(cc); } m.remove(); renderAckBar(); toast('Presa visione registrata. Grazie!');
         if (/^#\/(m\/\d+)?$|^$/.test(location.hash)) route();
       } catch (x) { toast('Non riuscito: ' + x.message); }
     };
@@ -691,7 +779,7 @@
             }
             await API.publish({ codice: codice, data_doc: man.meta.data, note: document.getElementById('pNote').value.trim() }, man, mid);
             S.curM = mid;
-            toast('Revisione ' + codice + ' pubblicata'); boot().then(function () { location.hash = '#/m/' + S.curM; });
+            toast('Revisione ' + codice + ' pubblicata'); cancellaCache(); boot().then(function () { location.hash = '#/m/' + S.curM; });
           } catch (x) { toast('Pubblicazione non riuscita: ' + x.message); }
         };
       } catch (x) { console.error(x); prev.innerHTML = '<p class="err">File non leggibile: ' + esc(x.message) + '</p>'; }
@@ -735,6 +823,6 @@
   protect();
   window.addEventListener('hashchange', function () { if (S.me) route(); });
   // ricontrollo periodico: se il collaboratore viene disattivato, la sessione si chiude
-  setInterval(async function () { if (!S.me || API.demo) return; try { if (!(await API.me())) { await API.logout(); S.me = null; renderLogin('phone', null, 'Il tuo accesso non è più attivo.'); } } catch (e) {} }, 10 * 60 * 1000);
+  setInterval(async function () { if (!S.me || API.demo) return; try { if (!(await API.me())) { cancellaCache(); await API.logout(); S.me = null; renderLogin('phone', null, 'Il tuo accesso non è più attivo.'); } } catch (e) {} }, 10 * 60 * 1000);
   boot();
 })();

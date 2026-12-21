@@ -277,3 +277,12 @@ body.viewer-open{overflow:hidden}
 .nov h3{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:var(--ink)!important}
 .nov ul{margin:4px 0 10px;padding-left:20px;font-size:14px}
 .up-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;display:flex;gap:12px;align-items:center;background:#2a2420;color:#fff;padding:10px 12px 10px 18px;border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;white-space:nowrap}
+
+/* Schermata di attesa all'apertura (v1.3.0) */
+.boot-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(1200px 600px at 20% -10%,#f1e2d6 0,transparent 60%),var(--bg)}
+.boot{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;color:var(--muted)}
+.boot .brand{align-items:center}
+.boot p{margin:0;font-size:15px}
+.boot-spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:kdgira .8s linear infinite}
+@keyframes kdgira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.boot-spin{animation-duration:2.4s}}
