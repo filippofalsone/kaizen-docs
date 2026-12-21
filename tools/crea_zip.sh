@@ -2,7 +2,7 @@
 # Crea i pacchetti di Kaizen Docs da caricare su OVH.
 #   tools/crea_zip.sh 1.3.0 "beta 1"  -> dist/kaizen-docs-prova_v1.3.0b1.zip  (cartella docs per /thegustibus-prova/)
 #   tools/crea_zip.sh 1.3.0           -> anche dist/kaizen-docs_v1.3.0_produzione.zip (cartella docs per /thegustibus/)
-# La cartella database/ e i test non vanno sul sito.
+# La cartella database/ e i test non vanno sul sito. Lo zip di produzione non contiene vendor/ (librerie già sul sito).
 set -e
 cd "$(dirname "$0")/.."
 V="$1"; BETA="$2"
@@ -25,6 +25,8 @@ prepara "$T/prova" prova
 echo "Creato dist/kaizen-docs-prova_v$CORTA.zip"
 if [ -z "$BETA" ]; then
   prepara "$T/prod" produzione
+  # in produzione le librerie (vendor/) sono già sul sito: non si toccano, così restano quelle collaudate
+  rm -rf "$T/prod/docs/vendor"
   (cd "$T/prod" && zip -qr - docs) > "dist/kaizen-docs_v${V}_produzione.zip"
   echo "Creato dist/kaizen-docs_v${V}_produzione.zip"
 fi
