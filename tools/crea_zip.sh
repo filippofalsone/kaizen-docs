@@ -18,6 +18,11 @@ import json,sys
 p,e=sys.argv[1],sys.argv[2];v=json.load(open(p));v['versione']=e;json.dump(v,open(p,'w'),ensure_ascii=False,indent=2)
 PY
   if [ "$2" = prova ]; then sed -i "s/DEMO: false/DEMO: false,\n  AMBIENTE: 'prova'/" "$1/docs/config.js"; fi
+  # dalla 2.0 il sito vero usa il database della App Kaizen (produzione); la chiave è quella pubblica
+  if [ "$2" = produzione ]; then
+    sed -i "s#https://xfjwdjbfovpzmmotedoi.supabase.co#https://duvhbvmiimwytxtnnbnx.supabase.co#; s#sb_publishable_f81ZydQFBMcYAi0efhiREg_nYP4vPPz#sb_publishable_mRDFaZxpkoBOAUFOAG39KA_NCi4XCEj#" "$1/docs/config.js"
+    grep -q duvhbvmiimwytxtnnbnx "$1/docs/config.js" || { echo "config.js non è quello di produzione"; exit 1; }
+  fi
 }
 T=$(mktemp -d)
 prepara "$T/prova" prova

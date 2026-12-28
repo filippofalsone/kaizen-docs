@@ -48,7 +48,7 @@ http.createServer(async (req, res) => {
   let f = path.join(SITO, decodeURIComponent(u.pathname)); if (f.endsWith('/')) f += 'index.html';
   if (!f.startsWith(SITO) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
   let body = fs.readFileSync(f);
-  if (f.endsWith('config.js')) body = Buffer.from(body.toString().replace(/SUPABASE_URL: '[^']*'/, `SUPABASE_URL: 'http://localhost:${PORTA}'`));
+  if (f.endsWith('config.js')) body = Buffer.from(body.toString().replace(/SUPABASE_URL: '[^']*'/, `SUPABASE_URL: 'http://localhost:${PORTA}'`).replace(/ACCESSO: '[^']*'/, `ACCESSO: 'codice'`));
   if (f.endsWith('index.html')) body = Buffer.from(body.toString().replace(/__VERSIONE__/g, 'prova'));
   res.writeHead(200, { 'content-type': tipi[path.extname(f)] || 'application/octet-stream' }); res.end(body);
 }).listen(PORTA, () => console.log('pronto', PORTA));

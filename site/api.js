@@ -135,6 +135,82 @@
     };
   }
 
+  /* ---------------- Accesso con email e password (2.0, database della App Kaizen) ----------------
+     Stesso account della App Kaizen. Le regole su chi vede cosa sono nelle funzioni kd_* del database. */
+  function emailApi() {
+    var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'kdocs-auth' }
+    });
+    async function rpc(name, args) {
+      var r = await sb.rpc(name, args || {});
+      if (r.error) throw new Error(r.error.message);
+      return r.data;
+    }
+    function sez(r) { return { id: r.sez_id, part: r.parte_id, num: r.numero, title: r.titolo, intro: r.intro, sub: r.sub || [], html: r.html, text: r.testo, riservata: !!r.riservata }; }
+    function msg(e) {
+      var m = (e && e.message) || '';
+      if (/invalid login|invalid credentials/i.test(m)) return 'Email o password non corretti.';
+      if (/rate limit|too many/i.test(m)) return 'Troppi tentativi. Riprova tra qualche minuto.';
+      if (/same.*password|different from the old/i.test(m)) return 'La nuova password deve essere diversa da quella provvisoria.';
+      if (/weak|at least/i.test(m)) return 'Password troppo debole: almeno 10 caratteri, con lettere e numeri.';
+      return m || 'Operazione non riuscita.';
+    }
+    return {
+      mode: 'email',
+      normPhone: normPhone,
+      async session() { var r = await sb.auth.getSession(); return r.data && r.data.session; },
+      async login(email, pw) {
+        var r = await sb.auth.signInWithPassword({ email: String(email).trim().toLowerCase(), password: pw });
+        if (r.error) throw new Error(msg(r.error));
+      },
+      // al primo accesso si sceglie la password personale (come nella App Kaizen: segno pw_set sull'account)
+      async devoCambiarePassword() { var r = await sb.auth.getUser(); var u = r.data && r.data.user; return !!u && !(u.user_metadata || {}).pw_set; },
+      async cambiaPassword(pw) {
+        var r = await sb.auth.updateUser({ password: pw, data: { pw_set: true } });
+        if (r.error) throw new Error(msg(r.error));
+      },
+      async recuperaPassword(email) {
+        var r = await sb.auth.resetPasswordForEmail(String(email).trim().toLowerCase(), { redirectTo: location.origin + location.pathname });
+        if (r.error) throw new Error(msg(r.error));
+      },
+      // link "password dimenticata": Supabase riporta qui con la sessione di recupero
+      onRecupero(fn) { sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') fn(); }); },
+      async logout() { try { await sb.auth.signOut(); } catch (e) {} },
+      async avvio() { return await rpc('kd_avvio'); },
+      async sezioniAttive() { return await rpc('kd_sezioni_attive'); },
+      async me() { var d = await rpc('kd_avvio'); return d && d.me; },
+      async revisions() { return await rpc('kd_revisioni_tutte'); },
+      async revisioniTutte() { return await rpc('kd_revisioni_tutte'); },
+      async saveManuale(id, titolo, sottotitolo) { return await rpc('kd_adm_manuale_salva', { p_id: id, p_titolo: titolo, p_sottotitolo: sottotitolo || '' }); },
+      async saveReparti(id, reparti, partiComuni) { await rpc('kd_adm_manuale_reparti', { p_id: id, p_reparti: reparti, p_parti_comuni: partiComuni }); },
+      async sections(revId) { return (await rpc('kd_sezioni_di', { p_revisione: revId })).map(sez); },
+      async myAck(revId) { return await rpc('kd_mia_lettura', { p_revisione: revId }); },
+      async ack(revId) { await rpc('kd_conferma', { p_revisione: revId }); },
+      async collaboratori() { return await rpc('kd_adm_collaboratori'); },
+      async saveCollaboratore(c) {
+        return await rpc('kd_adm_salva', { p_id: c.id || null, p_nome: c.nome, p_email: c.email, p_ruolo: c.ruolo || '', p_reparto: c.reparto || '', p_admin: !!c.admin });
+      },
+      async setAttivo(id, attivo) { await rpc('kd_adm_attivo', { p_id: id, p_attivo: attivo }); },
+      async letture(revId) { return await rpc('kd_adm_letture', { p_revisione: revId }); },
+      async allegatoDati(id) { var d = await rpc('kd_allegato_dati', { p_id: id }); if (!d) throw new Error('Allegato non disponibile'); return d; },
+      async allegati() { var d = await rpc('kd_avvio'); return (d && d.allegati) || []; },
+      async saveAllegato(x) {
+        if (x.id) return await rpc('kd_adm_allegato_modifica', { p_id: x.id, p_titolo: x.titolo, p_sez_id: x.sez_id || '', p_stampabile: !!x.stampabile, p_solo_admin: !!x.solo_admin });
+        return await rpc('kd_adm_allegato_salva', { p_titolo: x.titolo, p_sez_id: x.sez_id || '', p_nome: x.nome_file, p_dati: x.dati, p_stampabile: !!x.stampabile, p_solo_admin: !!x.solo_admin });
+      },
+      async deleteAllegato(id) { await rpc('kd_adm_allegato_elimina', { p_id: id }); },
+      async publish(rev, manual, manualeId) {
+        await rpc('kd_adm_pubblica_in', {
+          p_manuale: manualeId || 1,
+          p_codice: rev.codice, p_data: rev.data_doc, p_note: rev.note, p_parti: manual.parts,
+          p_sezioni: manual.sections.map(function (s, i) {
+            return { ordine: i + 1, sez_id: s.id, parte_id: s.part, numero: s.num, titolo: s.title, intro: s.intro, sub: s.sub, html: s.html, testo: s.text };
+          })
+        });
+      }
+    };
+  }
+
   /* ---------------- Versione demo (tutto in memoria) ---------------- */
   function demoApi() {
     var D = window.DEMO_DATA;
@@ -199,5 +275,5 @@
     };
   }
 
-  window.API = C.DEMO ? demoApi() : (C.ACCESSO === 'sms' ? supabaseApi() : codiceApi());
+  window.API = C.DEMO ? demoApi() : (C.ACCESSO === 'email' ? emailApi() : C.ACCESSO === 'sms' ? supabaseApi() : codiceApi());
 })();

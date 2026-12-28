@@ -46,4 +46,14 @@ let errore = ''; try { await q(`select * from public.man_sezioni_attive('falso')
 ok(/non autorizzato/.test(errore), 'token falso: sezioni non autorizzate');
 const g = await q(`select has_function_privilege('anon','public.man_avvio(text)','execute') a, has_table_privilege('anon','public.man_sezioni','select') b`);
 ok(g[0].a && !g[0].b, 'chi non ha fatto l\'accesso usa solo le funzioni, non le tabelle');
+// 2.0: copia dei manuali dalle tabelle man_* alle kd_* (script 11)
+await db.exec(`create table public.people (name text primary key, role text default '', email text unique, active boolean not null default true, is_admin boolean not null default false, super_user boolean not null default false);
+create table public.categorie (id text primary key, area text not null, nome text not null unique, ordine int not null default 0, attiva boolean not null default true);
+create table public.raci (categoria text, persona text, lettera text, primary key (categoria, persona));`);
+try { await db.exec(leggi('10_kd_installazione.sql')); for (let i = 0; i < 2; i++) await db.exec(leggi('11_kd_copia_da_1x.sql')); ok(true, 'script 10 e 11 eseguiti (11 due volte)'); }
+catch (e) { ok(false, 'script 11: ' + e.message); }
+const cc = (await q(`select (select count(*) from man_revisioni)::int a, (select count(*) from kd_revisioni)::int b, (select count(*) from man_sezioni)::int c, (select count(*) from kd_sezioni)::int d,
+  (select count(*) from kd_revisioni where attiva)::int e, (select reparti from kd_manuali where id=1) f`))[0];
+ok(cc.a === cc.b && cc.c === cc.d && cc.e === 2, `copiate ${cc.b} revisioni e ${cc.d} sezioni, una sola copia anche rieseguendo`);
+ok(cc.f.join('|') === 'Sala|Formazione e procedure', 'reparti assegnati al Manuale Operativo Unico');
 console.log('ERRORI', ko); process.exit(ko.length ? 1 : 0);
