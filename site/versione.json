@@ -1,7 +1,16 @@
 {
-  "versione": "2.0.1",
+  "versione": "2.1.0",
   "data": "28 dicembre 2026",
   "storico": [
+    {
+      "versione": "2.1.0",
+      "data": "28 dicembre 2026",
+      "novita": [
+        "Dalla App Kaizen si entra nei manuali con un tocco, senza accedere di nuovo: l'accesso è lo stesso.",
+        "Nel menu del profilo: «Torna alla App Kaizen».",
+        "Uscendo dai manuali si esce anche dalla App Kaizen su quel dispositivo (e viceversa): l'accesso è uno solo."
+      ]
+    },
     {
       "versione": "2.0.1",
       "data": "28 dicembre 2026",

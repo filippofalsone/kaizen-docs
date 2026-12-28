@@ -198,7 +198,7 @@
      apertura, i manuali compaiono subito dalla copia salvata sul dispositivo;
      intanto si controlla in silenzio se è uscito qualcosa di nuovo. */
   var CACHE_KEY = 'kdocs-cache' + (API.mode === 'email' ? '-' + window.KD_PROGETTO : '');
-  try { if (API.mode === 'email') { localStorage.removeItem('kdocs-cache'); localStorage.removeItem('kdocs-auth'); } } catch (e) {}  // nomi della 2.0.0, condivisi tra prova e produzione
+  try { if (API.mode === 'email') { localStorage.removeItem('kdocs-cache'); localStorage.removeItem('kdocs-auth'); localStorage.removeItem('kdocs-auth-' + window.KD_PROGETTO); } } catch (e) {}  // nomi della 2.0.0, condivisi tra prova e produzione
   function leggiCache() {
     try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.v === 1 && c.dati && c.dati.me ? c.dati : null; } catch (e) { return null; }
   }
@@ -330,6 +330,7 @@
           '<div class="user-menu" id="userMenu"><div class="um-name">' + esc(S.me.nome) + '</div><div class="um-sub">' + esc(chiSei(S.me)) + (S.me.ruolo ? ' · ' + esc(S.me.ruolo) : '') + '</div>' +
             (S.me.admin ? '<a href="#/gestione" class="um-item">Gestione collaboratori e revisioni</a>' : '') +
             '<a href="#/revisioni" class="um-item">Storico revisioni</a>' +
+            (API.mode === 'email' && S.me.kaizen ? '<a href="../" class="um-item">Torna alla App Kaizen</a>' : '') +
             '<button class="um-item" id="logout">Esci</button></div>' +
         '</div>' +
       '</header>' +

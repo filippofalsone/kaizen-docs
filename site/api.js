@@ -143,7 +143,7 @@
      Stesso account della App Kaizen. Le regole su chi vede cosa sono nelle funzioni kd_* del database. */
   function emailApi() {
     var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'kdocs-auth-' + progetto() }
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-' + progetto() + '-auth-token' }  // 2.1: stessa sessione della App Kaizen (stesso sito e stesso database): chi è entrato nella App non deve rientrare
     });
     async function rpc(name, args) {
       var r = await sb.rpc(name, args || {});
@@ -179,7 +179,8 @@
       },
       // link "password dimenticata": Supabase riporta qui con la sessione di recupero
       onRecupero(fn) { sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') fn(); }); },
-      async logout() { try { await sb.auth.signOut(); } catch (e) {} },
+      // solo su questo dispositivo: gli altri dispositivi restano collegati
+      async logout() { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} },
       async avvio() { return await rpc('kd_avvio'); },
       async sezioniAttive() { return await rpc('kd_sezioni_attive'); },
       async me() { var d = await rpc('kd_avvio'); return d && d.me; },

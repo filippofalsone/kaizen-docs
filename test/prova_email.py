@@ -1,6 +1,6 @@
 # Prova di Kaizen Docs 2.0: accesso con email, primo accesso con password provvisoria,
 # chi vede cosa per reparto, Gestione (collaboratori con reparto, reparti dei manuali). Dati inventati.
-import sys,os,subprocess
+import sys,os,subprocess,json
 from playwright.sync_api import sync_playwright
 QUI=os.path.dirname(os.path.abspath(__file__));PORTA=8796
 srv=subprocess.Popen(['node',os.path.join(QUI,'server_email.mjs')],env={**os.environ,'PORTA':str(PORTA)},stdout=subprocess.PIPE,text=True)
@@ -41,14 +41,22 @@ with sync_playwright() as p:
     ok(pg.locator('#em').count()==1 and 'altro database' not in pg.inner_text('body'),'sessione e copia di un altro database (prova/produzione) ignorate: chiede l\'accesso')
     ok(pg.evaluate("localStorage.getItem('kdocs-cache')") is None,'i vecchi nomi della 2.0.0 vengono cancellati')
     entra(pg,'ciro@prova.it','Prova12345');pg.wait_for_selector('.man-card',timeout=15000)
-    ok(pg.evaluate("!!localStorage.getItem('kdocs-cache-localhost') && !!localStorage.getItem('kdocs-auth-localhost')"),'sessione e copia salvate con il nome del database')
+    ok(pg.evaluate("!!localStorage.getItem('kdocs-cache-localhost') && !!localStorage.getItem('sb-localhost-auth-token')"),'sessione (la stessa della App Kaizen) e copia salvate con il nome del database')
+    pg.click('#userBtn');ok(pg.locator('#userMenu a[href="../"]').count()==1,'nel profilo c\'è «Torna alla App Kaizen»')
+    # la App Kaizen e i manuali condividono l'accesso: con la sessione già presente si entra senza email e password
+    ses=pg.evaluate("localStorage.getItem('sb-localhost-auth-token')");ctx.close()
+    ctx,pg,err=nuova();ctx.add_init_script("localStorage.getItem('sb-localhost-auth-token')||localStorage.setItem('sb-localhost-auth-token',"+json.dumps(ses)+")")
+    pg.goto(URL);pg.wait_for_selector('.man-card',timeout=15000)
+    ok(pg.locator('#em').count()==0,'arrivando dalla App Kaizen (stessa sessione) entra senza autenticarsi')
     ctx.close()
     # 3. Elsa, fuori dal Kaizen, primo accesso con la password provvisoria
     ctx,pg,err=nuova();entra(pg,'Elsa@Prova.it','Provvisoria1');pg.wait_for_selector('#np',timeout=10000)
     ok('Scegli la tua password' in pg.inner_text('#app'),'primo accesso: chiede la password personale')
     pg.fill('#np','corta');pg.fill('#np2','corta');pg.click('#go');pg.wait_for_selector('.err')
     ok('10 caratteri' in pg.inner_text('.err'),'password troppo corta rifiutata')
-    pg.fill('#np','Provvisoria1');pg.fill('#np2','Provvisoria1');pg.click('#go');pg.wait_for_selector('.err',timeout=10000)
+    pg.fill('#np','Provvisoria1');pg.fill('#np2','Provvisoria1');pg.click('#go')
+    try: pg.wait_for_function("(document.querySelector('.err')||{}).textContent&&!/10 caratteri/.test(document.querySelector('.err').textContent)",timeout=10000)
+    except Exception: pass
     ok('diversa' in pg.inner_text('.err'),'non si può tenere la password provvisoria')
     pg.fill('#np','MiaPassword2027');pg.fill('#np2','MiaPassword2027');pg.click('#go');pg.wait_for_selector('#main',timeout=15000);pg.wait_for_timeout(400)
     t=pg.inner_text('#main')
