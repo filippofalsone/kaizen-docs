@@ -108,7 +108,12 @@ begin
     from public.people pe where lower(pe.email) = em and pe.active limit 1;
   select * into c from public.kd_collaboratori k where k.email = em;
   if c.id is null and p.name is not null then
-    insert into public.kd_collaboratori (nome, email, ruolo) values (p.name, em, nullif(p.role,'')) returning * into c;
+    -- al primo accesso le due richieste di apertura arrivano insieme: chi arriva secondo non deve andare in errore
+    begin
+      insert into public.kd_collaboratori (nome, email, ruolo) values (p.name, em, nullif(p.role,''));
+    exception when unique_violation then null;
+    end;
+    select * into c from public.kd_collaboratori k where k.email = em;
   end if;
   if c.id is null or not c.attivo then return; end if;
   return query select c.id, c.nome, c.email, c.ruolo, c.reparto,

@@ -70,6 +70,11 @@ v = await vede('elsa@prova.it'); ok(v.x === null, 'collaboratrice disattivata: n
 v = await vede('ignoto@prova.it'); ok(v.x === null, 'email sconosciuta: niente manuali');
 await come(null); ok((await q('select public.kd_avvio() a'))[0].a === null, 'senza accesso: niente');
 await come('ada@prova.it'); ok(/te stesso/.test(await err(`select public.kd_adm_attivo((select id from kd_collaboratori where email='ada@prova.it'), false)`)), 'l\'amministratore non può disattivare se stesso');
+// primo accesso: due richieste insieme non vanno in errore (2.0.2)
+await db.exec(`insert into public.people (name, email) values ('Nina Nuova','nina@prova.it')`);
+await come('nina@prova.it');
+await db.exec(`insert into public.kd_collaboratori (nome, email) values ('Nina Nuova','nina@prova.it')`);  // l'altra richiesta l'ha appena creata
+ok((await q('select public.kd_avvio() a'))[0].a?.me?.nome === 'Nina Nuova', 'primo accesso con la scheda appena creata dall\'altra richiesta: nessun errore');
 // permessi
 const g = await q(`select has_function_privilege('anon','public.kd_avvio()','execute') a, has_function_privilege('authenticated','public.kd_avvio()','execute') b, has_table_privilege('authenticated','public.kd_sezioni','select') c`);
 ok(!g[0].a && g[0].b && !g[0].c, 'funzioni solo per chi ha fatto l\'accesso, tabelle chiuse');
