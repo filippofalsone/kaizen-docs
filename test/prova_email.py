@@ -30,8 +30,19 @@ with sync_playwright() as p:
     pg.goto(URL+'#/gestione');pg.wait_for_timeout(500)
     ok(pg.locator('#addF').count()==0,'Ciro non entra in Gestione')
     pg.click('#userBtn');ok('ciro@prova.it' in pg.inner_text('#userMenu'),'nel profilo c\'è l\'email');pg.click('#logout');pg.wait_for_selector('#em',timeout=10000)
-    ok(pg.evaluate("localStorage.getItem('kdocs-cache')") is None,'uscendo la copia salvata viene cancellata')
+    ok(pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('kdocs-cache')).length")==0,'uscendo la copia salvata viene cancellata')
     ok(not err,'Ciro: nessun errore '+' | '.join(err[:2]));ctx.close()
+    # 2b. prova e produzione sullo stesso sito: la copia salvata e la sessione di un altro database non si usano
+    ctx,pg,err=nuova();pg.goto(URL);pg.wait_for_selector('#em',timeout=15000)
+    pg.evaluate("""localStorage.setItem('kdocs-cache',JSON.stringify({v:1,dati:{me:{nome:'Altro database',email:'x@y.it'},manuali:[{id:9,titolo:'Manuale di un altro database'}],revisioni:[],sezioni:[]}}));
+      localStorage.setItem('kdocs-cache-altroprogetto',JSON.stringify({v:1,dati:{me:{nome:'Altro database',email:'x@y.it'},manuali:[{id:9,titolo:'Manuale di un altro database'}],revisioni:[],sezioni:[]}}));
+      localStorage.setItem('kdocs-auth',JSON.stringify({access_token:'a.b.c',refresh_token:'r-x@y.it',expires_at:9999999999,user:{id:'x',email:'x@y.it'}}))""")
+    pg.reload();pg.wait_for_timeout(1500)
+    ok(pg.locator('#em').count()==1 and 'altro database' not in pg.inner_text('body'),'sessione e copia di un altro database (prova/produzione) ignorate: chiede l\'accesso')
+    ok(pg.evaluate("localStorage.getItem('kdocs-cache')") is None,'i vecchi nomi della 2.0.0 vengono cancellati')
+    entra(pg,'ciro@prova.it','Prova12345');pg.wait_for_selector('.man-card',timeout=15000)
+    ok(pg.evaluate("!!localStorage.getItem('kdocs-cache-localhost') && !!localStorage.getItem('kdocs-auth-localhost')"),'sessione e copia salvate con il nome del database')
+    ctx.close()
     # 3. Elsa, fuori dal Kaizen, primo accesso con la password provvisoria
     ctx,pg,err=nuova();entra(pg,'Elsa@Prova.it','Provvisoria1');pg.wait_for_selector('#np',timeout=10000)
     ok('Scegli la tua password' in pg.inner_text('#app'),'primo accesso: chiede la password personale')

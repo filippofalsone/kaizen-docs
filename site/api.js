@@ -2,6 +2,10 @@
 (function () {
   var C = window.MANUALE_CONFIG;
 
+  // nome del progetto Supabase (es. duvhbvmiimwytxtnnbnx): prova e produzione sono sullo stesso sito,
+  // quindi sessione e copia salvata devono avere nomi diversi per ciascun database
+  function progetto() { return (String(C.SUPABASE_URL || '').match(/\/\/([^.\/:]+)/) || [])[1] || 'locale'; }
+  window.KD_PROGETTO = progetto();
   function digits(p) { return String(p || '').replace(/\D/g, ''); }
   function normPhone(input) {
     var d = digits(input);
@@ -139,7 +143,7 @@
      Stesso account della App Kaizen. Le regole su chi vede cosa sono nelle funzioni kd_* del database. */
   function emailApi() {
     var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'kdocs-auth' }
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'kdocs-auth-' + progetto() }
     });
     async function rpc(name, args) {
       var r = await sb.rpc(name, args || {});

@@ -1,7 +1,15 @@
 {
-  "versione": "2.0.0",
+  "versione": "2.0.1",
   "data": "28 dicembre 2026",
   "storico": [
+    {
+      "versione": "2.0.1",
+      "data": "28 dicembre 2026",
+      "novita": [
+        "Sito di prova e sito vero separati anche sul dispositivo: l'accesso e la copia salvata dei manuali di uno non compaiono più nell'altro.",
+        "Se l'accesso non è più valido il sito chiede di entrare di nuovo invece di mostrare la copia salvata."
+      ]
+    },
     {
       "versione": "2.0.0",
       "data": "28 dicembre 2026",

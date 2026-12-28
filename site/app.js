@@ -197,7 +197,8 @@
      Ora: 2 richieste in parallelo (man_avvio + man_sezioni_attive) e, dalla seconda
      apertura, i manuali compaiono subito dalla copia salvata sul dispositivo;
      intanto si controlla in silenzio se è uscito qualcosa di nuovo. */
-  var CACHE_KEY = 'kdocs-cache';
+  var CACHE_KEY = 'kdocs-cache' + (API.mode === 'email' ? '-' + window.KD_PROGETTO : '');
+  try { if (API.mode === 'email') { localStorage.removeItem('kdocs-cache'); localStorage.removeItem('kdocs-auth'); } } catch (e) {}  // nomi della 2.0.0, condivisi tra prova e produzione
   function leggiCache() {
     try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.v === 1 && c.dati && c.dati.me ? c.dati : null; } catch (e) { return null; }
   }
@@ -292,6 +293,9 @@
       var fresh;
       try { fresh = await caricaTutto(); }
       catch (e) {
+        if (/JWT|401|PGRST30|non autorizzato|invalid claim|token/i.test((e && e.message) || '')) {
+          cancellaCache(); await API.logout(); return renderLogin('phone', null, 'Accesso scaduto: entra di nuovo.');
+        }
         if (cache) { toast('Connessione assente o lenta: stai vedendo la copia salvata dei manuali.'); return; }
         throw e;
       }
