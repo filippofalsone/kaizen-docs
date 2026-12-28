@@ -15,6 +15,10 @@ KAIZEN DOCS – SCRIPT DEL DATABASE
                        Copia solo se kd_manuali è vuota. Per la produzione i manuali arrivano
                        dal database di prova: si copiano con un passaggio a parte (non nel repository).
 
+12_kd_proposte.sql     versione 2.1 (App Kaizen 2.32): documenti PDF proposti dal responsabile alla chiusura
+                       di una storia, scheda «Da revisionare»: valida e pubblica tra le schede, oppure
+                       rimanda indietro con una nota (crea un promemoria nella App). Serve stories e tasks.
+
 Versione 1.x (database di prova): 01, poi 02.
-Versione 2.0 (database della App Kaizen): 10, poi 11 dove ci sono le man_*.
+Versione 2.x (database della App Kaizen): 10, poi 11 dove ci sono le man_*, poi 12.
 Per il database in uso: solo gli script nuovi.

@@ -16,6 +16,12 @@ insert into public.people (name, role, email, is_admin) values ('Ada Capo','Dire
 insert into public.categorie values ('c1','Cucina e produzione','Linea calda',1,true),('c2','Sala','Servizio',2,true),('c3','Formazione e procedure','Manuali',3,true);
 insert into public.raci values ('c1','Rino Ref','A'),('c1','Ciro Cuoco','C');`);
 await db.exec(fs.readFileSync(path.join(QUI, '..', 'database', '10_kd_installazione.sql'), 'utf8'));
+// 2.2: tabelle della App Kaizen usate dai documenti da revisionare + script 12
+await db.exec(`create table public.stories (id text primary key, title text not null, owner text default '', riservata boolean not null default false);
+create table public.tasks (id text primary key, descr text not null, story text, owner text default '', due date, status text default 'aperta', prio text, cad text, note text default '', tipo text default '', riservata boolean not null default false, creato_da text);
+insert into public.stories values ('ST-7','Nuova check-list di chiusura','Ciro Cuoco',false);`);
+await db.exec(fs.readFileSync(path.join(QUI, '..', 'database', '12_kd_proposte.sql'), 'utf8'));
+const PDF = fs.readFileSync(path.join(QUI, 'prova.pdf')).toString('base64');
 // account finti: Ada e Ciro hanno già scelto la password, Elsa (fuori dal Kaizen) ha quella provvisoria
 const utenti = { 'ada@prova.it': { pw: 'Prova12345', pw_set: true }, 'ciro@prova.it': { pw: 'Prova12345', pw_set: true }, 'elsa@prova.it': { pw: 'Provvisoria1', pw_set: false } };
 let coda = Promise.resolve();
@@ -30,6 +36,10 @@ await come('ada@prova.it', async () => {
     await db.query(`select public.kd_adm_pubblica_in($1, '1.0', 'dicembre 2026', 'Prima revisione', $2::jsonb, $3::jsonb)`, [id, JSON.stringify(parti), JSON.stringify(sz(id))]);
     await db.query(`select public.kd_adm_manuale_reparti($1, $2, $3)`, [id, rep, com]);
   }
+});
+await come('ciro@prova.it', async () => {
+  await db.query(`select public.kd_proponi('ST-7', 'Check-list di chiusura', 'Da appendere in cucina', 'checklist.pdf', $1)`, [PDF]);
+  await db.query(`select public.kd_proponi('ST-7', 'Bozza da rifare', '', 'bozza.pdf', $1)`, [PDF]);
 });
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (email) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: email, email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }) + '.firma';

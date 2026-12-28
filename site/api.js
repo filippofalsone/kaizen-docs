@@ -204,6 +204,11 @@
         return await rpc('kd_adm_allegato_salva', { p_titolo: x.titolo, p_sez_id: x.sez_id || '', p_nome: x.nome_file, p_dati: x.dati, p_stampabile: !!x.stampabile, p_solo_admin: !!x.solo_admin });
       },
       async deleteAllegato(id) { await rpc('kd_adm_allegato_elimina', { p_id: id }); },
+      // 2.2: documenti proposti alla chiusura di una storia (App Kaizen), da revisionare
+      async proposte() { return await rpc('kd_adm_proposte'); },
+      async propostaDati(id) { return await rpc('kd_adm_proposta_dati', { p_id: id }); },
+      async propostaPubblica(id, x) { return await rpc('kd_adm_proposta_pubblica', { p_id: id, p_titolo: x.titolo, p_sez_id: x.sez_id || '', p_stampabile: !!x.stampabile, p_solo_admin: !!x.solo_admin }); },
+      async propostaRimanda(id, nota) { await rpc('kd_adm_proposta_rimanda', { p_id: id, p_nota: nota }); },
       async publish(rev, manual, manualeId) {
         await rpc('kd_adm_pubblica_in', {
           p_manuale: manualeId || 1,

@@ -302,3 +302,7 @@ body.viewer-open{overflow:hidden}
 .howto summary{cursor:pointer;color:var(--accent);font-weight:500}
 .howto ul{margin:8px 0;padding-left:20px}
 .admin-t select{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:13.5px;background:#fff;max-width:190px}
+
+/* 2.2 · da revisionare */
+.riv{margin-bottom:16px}
+.riv .note{white-space:pre-line}

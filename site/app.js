@@ -275,7 +275,15 @@
     S.att = d.allegati || [];
     S.aree = d.aree || [];
   }
-  function mostra() { if (S.recupero) return; watermark(S.me); shell(); route(); }
+  function mostra() { if (S.recupero) return; watermark(S.me); shell(); route(); avvisaRiv(); }
+  // 2.2: all'amministratore si segnala se ci sono documenti da revisionare (una volta per apertura)
+  function avvisaRiv() {
+    if (!S.me || !S.me.admin || !API.proposte || S._rivAvvisato) return; S._rivAvvisato = true;
+    API.proposte().then(function (l) {
+      var n = l.filter(function (p) { return p.stato === 'da revisionare'; }).length; S.nRiv = n;
+      if (n) toast('📄 ' + (n === 1 ? '1 documento' : n + ' documenti') + ' da revisionare: Gestione → Da revisionare');
+    }).catch(function () {});
+  }
 
   function schermataAttesa() {
     if ($app.querySelector('.boot')) return;
@@ -610,21 +618,21 @@
       ((S.att || []).length ? attCards(S.att) : '<p class="muted">Nessun materiale caricato.</p>') + '</div>';
   }
   var pdfCache = {};
-  async function loadPdf(id) {
+  async function loadPdf(id, get) {
     if (!window.pdfjsLib) {
       await loadScript('vendor/pdf.min.js');
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
     }
     if (!pdfCache[id]) {
-      var b64 = await API.allegatoDati(id);
+      var b64 = await (get ? get() : API.allegatoDati(id));
       var bin = atob(b64), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       pdfCache[id] = await window.pdfjsLib.getDocument({ data: bytes }).promise;
     }
     return pdfCache[id];
   }
-  async function openViewer(id) {
-    var a = (S.att || []).find(function (x) { return x.id === id; });
+  async function openViewer(id, x) {  // x: documento non ancora pubblicato { titolo, stampabile, get }
+    var a = x || (S.att || []).find(function (y) { return y.id === id; });
     if (!a) return toast('Materiale non disponibile');
     var m = document.createElement('div'); m.className = 'viewer';
     m.innerHTML = '<div class="v-bar"><b>' + esc(a.titolo) + '</b><span class="v-info" id="vInfo">Caricamento…</span>' +
@@ -634,7 +642,7 @@
     function close() { m.remove(); document.body.classList.remove('viewer-open'); if (location.hash.indexOf('#/allegato/') === 0) history.replaceState(null, '', '#/allegati'); }
     m.querySelector('#vClose').onclick = close;
     try {
-      var pdf = await loadPdf(id), box = m.querySelector('#vPages');
+      var pdf = await loadPdf(id, x && x.get), box = m.querySelector('#vPages');
       m.querySelector('#vInfo').textContent = pdf.numPages + (pdf.numPages === 1 ? ' pagina' : ' pagine');
       var w = Math.min(box.clientWidth - 24, 1100), dpr = Math.min(window.devicePixelRatio || 1, 2);
       for (var n = 1; n <= pdf.numPages; n++) {
@@ -676,12 +684,14 @@
       '<button data-t="collab" class="' + (tab === 'collab' ? 'on' : '') + '">Collaboratori</button>' +
       '<button data-t="pub" class="' + (tab === 'pub' ? 'on' : '') + '">Pubblica nuova revisione</button>' +
       '<button data-t="att" class="' + (tab === 'att' ? 'on' : '') + '">Schede e materiali</button>' +
+      (API.proposte ? '<button data-t="riv" class="' + (tab === 'riv' ? 'on' : '') + '">Da revisionare' + (S.nRiv ? ' (' + S.nRiv + ')' : '') + '</button>' : '') +
       (API.mode === 'email' ? '<button data-t="rep" class="' + (tab === 'rep' ? 'on' : '') + '">Reparti dei manuali</button>' : '') +
       (API.mode === 'codice' ? '<button data-t="cod" class="' + (tab === 'cod' ? 'on' : '') + '">Codice di accesso</button>' : '') + '</div><div id="tabBody">Caricamento…</div></div>';
     Array.prototype.forEach.call(main.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { viewAdmin(b.getAttribute('data-t')); }; });
     if (tab === 'collab') return adminCollab();
     if (tab === 'cod') return adminCodice();
     if (tab === 'rep') return adminReparti();
+    if (tab === 'riv') return adminRevisiona();
     if (tab === 'att') return adminAllegati();
     adminPublish();
   }
@@ -798,6 +808,75 @@
         var on = b.getAttribute('data-on') === '1';
         if (!on && !(await ask('Disattivare l\'accesso ai manuali di questo collaboratore?', 'Disattiva'))) return;
         try { await API.setAttivo(+b.getAttribute('data-id'), on); adminCollabEmail(); } catch (x) { toast(x.message); }
+      };
+    });
+  }
+
+  /* --- 2.2: documenti proposti dal responsabile alla chiusura di una storia (App Kaizen).
+     L'amministratore li apre, poi li valida e pubblica tra le schede oppure li rimanda indietro con una nota
+     (il responsabile riceve un promemoria nella App Kaizen). --- */
+  function opzSezioni(sel) {
+    return '<option value="">— nessuna (solo elenco generale) —</option>' + pubblicati().map(function (m) {
+      return '<optgroup label="' + esc(m.titolo) + '">' + m.sections.map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + esc((x.num ? x.num + ' ' : '') + (x.intro ? 'Parte – ' + x.title : x.title)) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+  }
+  async function adminRevisiona() {
+    var body = document.getElementById('tabBody');
+    var list; try { list = await API.proposte(); } catch (x) { body.innerHTML = '<p class="err">Elenco non disponibile: ' + esc(x.message) + '</p>'; return; }
+    var da = list.filter(function (p) { return p.stato === 'da revisionare'; }), fatte = list.filter(function (p) { return p.stato !== 'da revisionare'; });
+    S.nRiv = da.length;
+    var b = document.querySelector('.tabs button[data-t="riv"]'); if (b) b.textContent = 'Da revisionare' + (da.length ? ' (' + da.length + ')' : '');
+    function testa(p) {
+      return '<b>' + esc(p.titolo) + '</b><div class="muted" style="font-size:13px">Dalla storia ' + esc(p.storia) + (p.storia_titolo ? ' – ' + esc(p.storia_titolo) : '') +
+        ' · proposto da ' + esc(p.proposto_da) + ' il ' + fmtDate(p.creato_il, true) + ' · ' + esc(p.nome_file) + ' · ' + Math.round(p.dimensione / 1024) + ' KB</div>' +
+        (p.nota ? '<div class="note" style="margin-top:6px">' + esc(p.nota) + '</div>' : '');
+    }
+    body.innerHTML = '<p>Qui arrivano i PDF che il responsabile allega quando chiude una storia nella App Kaizen. Aprili, poi <b>validali e pubblicali</b> tra le schede oppure <b>rimandali indietro</b> con una nota: il responsabile riceve un promemoria nella App.</p>' +
+      (da.length ? da.map(function (p) {
+        return '<div class="pub riv" data-riv="' + p.id + '">' + testa(p) +
+          '<p><button class="btn small" data-apri="' + p.id + '">Apri il PDF</button></p>' +
+          '<label>Titolo della scheda<input data-k="titolo" value="' + esc(p.titolo) + '"></label>' +
+          '<label>Collega alla sezione<select data-k="sez">' + opzSezioni('') + '</select></label>' +
+          '<label class="chk"><input type="checkbox" data-k="stamp" checked> stampabile</label> <label class="chk"><input type="checkbox" data-k="adm"> 🔒 solo amministratori</label>' +
+          '<p><button class="btn primary small" data-ok="' + p.id + '">✓ Valida e pubblica</button> <button class="btn small" data-no="' + p.id + '">Rimanda indietro</button></p>' +
+          '<div data-k="rim" hidden><label>Che cosa va sistemato (arriva al responsabile)<textarea data-k="nota" rows="3"></textarea></label><p><button class="btn small danger" data-nok="' + p.id + '">Rimanda con questa nota</button></p></div></div>';
+      }).join('') : '<p class="muted">Nessun documento da revisionare.</p>') +
+      (fatte.length ? '<h2 class="toc-title" style="margin-top:28px">Già decisi</h2><div class="tbl"><table class="admin-t"><thead><tr><th>Documento</th><th>Storia</th><th>Esito</th></tr></thead><tbody>' +
+        fatte.map(function (p) {
+          return '<tr><td>' + esc(p.titolo) + '<div class="muted" style="font-size:12px">' + esc(p.proposto_da) + ' · ' + fmtDate(p.creato_il) + '</div></td><td>' + esc(p.storia) + '</td><td>' +
+            (p.stato === 'pubblicata' ? '<span class="tag ok">✓ pubblicato</span>' : '<span class="tag warn">rimandato</span>' + (p.esito_nota ? '<div class="muted" style="font-size:12px">' + esc(p.esito_nota) + '</div>' : '')) +
+            '<div class="muted" style="font-size:12px">' + esc(p.deciso_da || '') + ' · ' + fmtDate(p.deciso_il) + '</div></td></tr>';
+        }).join('') + '</tbody></table></div>' : '');
+    function box(id) { return body.querySelector('[data-riv="' + id + '"]'); }
+    function val(id, k) { return box(id).querySelector('[data-k="' + k + '"]'); }
+    Array.prototype.forEach.call(body.querySelectorAll('[data-apri]'), function (b) {
+      b.onclick = function () {
+        var id = +b.getAttribute('data-apri'), p = da.find(function (x) { return x.id === id; });
+        openViewer('p' + id, { titolo: p.titolo + ' (da revisionare)', stampabile: false, get: function () { return API.propostaDati(id); } });
+      };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-ok]'), function (b) {
+      b.onclick = async function () {
+        var id = +b.getAttribute('data-ok'), t = val(id, 'titolo').value.trim();
+        if (!t) return toast('Scrivi il titolo della scheda');
+        if (!(await ask('Pubblicare «' + t + '» tra le schede? Lo vedranno ' + (val(id, 'adm').checked ? 'solo gli amministratori' : 'tutti i collaboratori') + '.', 'Pubblica'))) return;
+        try {
+          await API.propostaPubblica(id, { titolo: t, sez_id: val(id, 'sez').value, stampabile: val(id, 'stamp').checked, solo_admin: val(id, 'adm').checked });
+          toast('Documento pubblicato'); cancellaCache(); S.att = await API.allegati(); renderSide(); adminRevisiona();
+        } catch (x) { toast(x.message); }
+      };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-no]'), function (b) {
+      b.onclick = function () { var r = val(+b.getAttribute('data-no'), 'rim'); r.hidden = false; r.querySelector('textarea').focus(); };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-nok]'), function (b) {
+      b.onclick = async function () {
+        var id = +b.getAttribute('data-nok'), n = val(id, 'nota').value.trim();
+        if (!n) return toast('Scrivi che cosa va sistemato');
+        try { await API.propostaRimanda(id, n); toast('Rimandato: il responsabile riceve un promemoria'); adminRevisiona(); }
+        catch (x) { toast(x.message); }
       };
     });
   }
