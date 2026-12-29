@@ -771,7 +771,7 @@
       '<div class="stats"><div><b>' + attivi.length + '</b><span>collaboratori attivi</span></div><div><b>' + letti + ' / ' + attivi.length + '</b><span>hanno confermato tutti i manuali in vigore</span></div></div>' +
       '<details class="howto"><summary>Chi vede cosa</summary><ul>' +
         '<li><b>Amministratore</b>: vede tutto ed è l\'unico che pubblica (gli amministratori della App Kaizen lo sono anche qui).</li>' +
-        '<li><b>Referente</b> (lettera A o R nella Matrice RACI): vede i manuali di tutti i reparti.</li>' +
+        '<li><b>Referente</b> (lettera A, R o A/R nella Matrice RACI): vede i manuali di tutti i reparti.</li>' +
         '<li><b>Collaboratore</b>: vede i manuali del suo reparto e le parti comuni a tutti. Per chi usa la App Kaizen contano anche le aree dove ha una lettera nella Matrice.</li></ul>' +
         '<p>Le persone della App Kaizen compaiono qui da sole ed entrano con lo stesso account. Per chi è fuori dal Kaizen: aggiungilo qui sotto, poi crea il suo account in Supabase (Authentication → Add user, con l\'email e una password provvisoria) e comunicagli la password: al primo accesso sceglierà la sua.</p></details>' +
       '<form class="add-row" id="addF"><input id="aN" placeholder="Nome e cognome" required><input id="aE" type="email" placeholder="Email" required>' +

@@ -70,6 +70,12 @@ v = await vede('elsa@prova.it'); ok(v.x === null, 'collaboratrice disattivata: n
 v = await vede('ignoto@prova.it'); ok(v.x === null, 'email sconosciuta: niente manuali');
 await come(null); ok((await q('select public.kd_avvio() a'))[0].a === null, 'senza accesso: niente');
 await come('ada@prova.it'); ok(/te stesso/.test(await err(`select public.kd_adm_attivo((select id from kd_collaboratori where email='ada@prova.it'), false)`)), 'l\'amministratore non può disattivare se stesso');
+// A/R (referente che esegue anche) conta come referente (script 13)
+await db.exec(`alter table public.raci drop constraint if exists raci_lettera_check`);
+try { for (let i = 0; i < 2; i++) await db.exec(leggi('13_kd_raci_ar.sql')); ok(true, 'script 13 eseguito due volte'); } catch (e) { ok(false, 'script 13: ' + e.message); }
+await db.exec(`update public.raci set lettera='AR' where persona='Ciro Cuoco'`);
+await come('ciro@prova.it'); ok((await q('select public.kd_avvio() a'))[0].a.me.referente === true, 'chi ha A/R nella Matrice è referente');
+await db.exec(`update public.raci set lettera='C' where persona='Ciro Cuoco'`);
 // primo accesso: due richieste insieme non vanno in errore (2.0.2)
 await db.exec(`insert into public.people (name, email) values ('Nina Nuova','nina@prova.it')`);
 await come('nina@prova.it');

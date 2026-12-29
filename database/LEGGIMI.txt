@@ -19,6 +19,8 @@ KAIZEN DOCS – SCRIPT DEL DATABASE
                        di una storia, scheda «Da revisionare»: valida e pubblica tra le schede, oppure
                        rimanda indietro con una nota (crea un promemoria nella App). Serve stories e tasks.
 
+13_kd_raci_ar.sql      versione 2.1.1: la lettera A/R della Matrice RACI conta come referente.
+
 Versione 1.x (database di prova): 01, poi 02.
-Versione 2.x (database della App Kaizen): 10, poi 11 dove ci sono le man_*, poi 12.
+Versione 2.x (database della App Kaizen): 10, poi 11 dove ci sono le man_*, poi 12 e 13.
 Per il database in uso: solo gli script nuovi.

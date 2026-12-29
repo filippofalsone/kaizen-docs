@@ -118,7 +118,7 @@ begin
   if c.id is null or not c.attivo then return; end if;
   return query select c.id, c.nome, c.email, c.ruolo, c.reparto,
     c.admin or coalesce(p.adm, false),
-    p.name is not null and exists (select 1 from public.raci r where r.persona = p.name and r.lettera in ('A','R')),
+    p.name is not null and exists (select 1 from public.raci r where r.persona = p.name and r.lettera in ('A','R','AR')),
     array(select distinct a from (
         select c.reparto as a where coalesce(c.reparto,'') <> ''
         union select ca.area from public.raci r join public.categorie ca on ca.id = r.categoria where p.name is not null and r.persona = p.name
@@ -241,7 +241,7 @@ begin
   on conflict do nothing;
   return query select k.id, k.nome, k.email, k.ruolo, k.reparto, k.attivo, k.admin, k.ultimo_accesso,
       pe.name is not null, coalesce(pe.is_admin,false) or coalesce(pe.super_user,false),
-      pe.name is not null and exists (select 1 from public.raci r where r.persona = pe.name and r.lettera in ('A','R'))
+      pe.name is not null and exists (select 1 from public.raci r where r.persona = pe.name and r.lettera in ('A','R','AR'))
     from public.kd_collaboratori k left join public.people pe on lower(pe.email) = k.email and pe.active
     order by k.nome;
 end $$;

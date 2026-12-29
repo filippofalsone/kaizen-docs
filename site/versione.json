@@ -1,7 +1,14 @@
 {
-  "versione": "2.1.0",
+  "versione": "2.1.1",
   "data": "28 dicembre 2026",
   "storico": [
+    {
+      "versione": "2.1.1",
+      "data": "29 dicembre 2026",
+      "novita": [
+        "Chi ha la lettera A/R nella Matrice RACI (referente che esegue anche) è referente e vede i manuali di tutti i reparti."
+      ]
+    },
     {
       "versione": "2.1.0",
       "data": "28 dicembre 2026",
